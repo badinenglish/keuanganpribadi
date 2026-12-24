@@ -43,6 +43,25 @@
   }
   document.getElementById('retry').addEventListener('click', start);
   window.addEventListener('online', function () { if (frame.hidden || !frame.src) start(); });
+  // Kunci pemilik disimpan di sini (penyimpanan utama PWA), karena penyimpanan di dalam bingkai Apps Script bisa hilang.
+  // Hanya halaman dari googleusercontent.com yang berada DI DALAM bingkai ini yang boleh meminta/menyimpan kunci.
+  var KEY = 'keuanganOwnerKey';
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d.type !== 'string' || d.type.indexOf('keuangan:') !== 0) return;
+    if (!/^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/i.test(e.origin)) return;
+    try { if (!e.source || e.source.top !== window) return; } catch (_) { return; }
+    try {
+      if (d.type === 'keuangan:needKey') {
+        var k = localStorage.getItem(KEY) || '';
+        if (k) e.source.postMessage({ type: 'keuangan:ownerKey', key: k }, e.origin);
+      } else if (d.type === 'keuangan:saveKey' && typeof d.key === 'string' && d.key.length >= 20 && d.key.length <= 200) {
+        localStorage.setItem(KEY, d.key);
+      } else if (d.type === 'keuangan:forgetKey') {
+        localStorage.removeItem(KEY);
+      }
+    } catch (_) { /* abaikan */ }
+  });
   start();
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
 })();
